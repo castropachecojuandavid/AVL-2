@@ -319,6 +319,40 @@ class AVLTree:
 		y.height=1+max(self.get_height(y.left_child),
 			self.get_height(y.right_child))
 
+	def rotate_left_right(z):
+    # z = nodo desbalanceado
+    # z.left = x (hijo izquierdo)
+    # z.left.right = y (el "codo" que causa el problema)
+
+    # PASO 1: rotar x hacia la izquierda
+    # Convierte el "codo" en una línea recta
+    # Antes: z->x->y (zigzag)    Después: z->y->x (línea)
+    z.left = rotate_left(z.left)
+    # z.left era x, ahora es y (rotate_left retorna y como nueva raíz)
+    # x queda como hijo izquierdo de y
+
+    # PASO 2: rotar z hacia la derecha
+    # Ahora sí es una línea recta, la rotación simple funciona
+    return rotate_right(z)
+    # y sube a la raíz, z baja a la derecha, x queda a la izquierda
+
+	def rotate_right_left(z):
+    # z = nodo desbalanceado
+    # z.right = x (hijo derecho)
+    # z.right.left = y (el "codo" que causa el problema)
+
+    # PASO 1: rotar x hacia la derecha
+    # Convierte el zigzag en línea recta
+    # Antes: z->x->y (zigzag)    Después: z->y->x (línea)
+    z.right = rotate_right(z.right)
+    # z.right era x, ahora es y (rotate_right retorna y como nueva raíz)
+    # x queda como hijo derecho de y
+
+    # PASO 2: rotar z hacia la izquierda
+    # Ahora es línea recta, la rotación simple balancea
+    return rotate_left(z)
+    # y sube a la raíz, z baja a la izquierda, x queda a la derecha
+
 	def get_height(self,cur_node):
 		if cur_node==None: return 0
 		return cur_node.height
@@ -327,3 +361,102 @@ class AVLTree:
 		left=self.get_height(cur_node.left_child)
 		right=self.get_height(cur_node.right_child)
 		return cur_node.left_child if left>=right else cur_node.right_child 
+
+K-ésimo menor elemento en un BST
+La idea es usar el recorrido inorden — que visita nodos de menor a mayor — y contar hasta llegar al k-ésimo.
+
+	def kesimo_menor_lista(raiz, k):
+    # Paso 1: inorden guarda todos los nodos en orden de menor a mayor
+    elementos = []
+    
+    def inorden(nodo):
+        if nodo is None:
+            return
+        inorden(nodo.izquierdo)      # primero todo lo de la izquierda (menores)
+        elementos.append(nodo.valor) # luego este nodo
+        inorden(nodo.derecho)        # luego todo lo de la derecha (mayores)
+    
+    inorden(raiz)
+    
+    # Paso 2: el k-ésimo menor está en el índice k-1
+    # k=1 → índice 0 (el más pequeño)
+    # k=3 → índice 2 (el tercero más pequeño)
+    if k < 1 or k > len(elementos):
+        return None   # k fuera de rango
+    return elementos[k - 1]
+
+Versión eficiente — sin lista, se detiene al encontrarlo
+La versión con lista recorre todo el árbol aunque k=1. Esta versión para en cuanto encuentra el k-ésimo:
+
+	def kesimo_menor(raiz, k):
+    # contador vive fuera de la función interna
+    # usamos lista de un elemento para poder modificarlo dentro
+    # (las variables normales no se pueden reasignar desde funciones internas)
+    contador = [0]
+    resultado = [None]
+
+    def inorden(nodo):
+        # Si ya encontramos el resultado, no seguimos bajando
+        if nodo is None or resultado[0] is not None:
+            return
+
+        # Bajar a la izquierda primero (números menores)
+        inorden(nodo.izquierdo)
+
+        # Llegamos a este nodo — contar uno más
+        contador[0] += 1
+
+        # ¿Es este el k-ésimo?
+        if contador[0] == k:
+            resultado[0] = nodo.valor
+            return   # encontrado — no seguir recorriendo
+
+        # Solo bajar a la derecha si aún no encontramos
+        inorden(nodo.derecho)
+
+    inorden(raiz)
+
+    if resultado[0] is None:
+        print(f"k={k} está fuera de rango")
+    return resultado[0]
+
+Versión con tamaño en cada nodo — la más rápida (O log n)
+Si agregas un campo tamanio a cada nodo que cuenta cuántos nodos tiene su subárbol, puedes encontrar el k-ésimo sin recorrer nodo por nodo:
+
+	class NodoBST:
+    def __init__(self, valor):
+        self.valor     = valor
+        self.izquierdo = None
+        self.derecho   = None
+        self.tamanio   = 1     # cuenta este nodo + todos sus descendientes
+
+def actualizar_tamanio(nodo):
+    # recalcula el tamaño basado en sus hijos
+    if nodo is None:
+        return
+    izq = nodo.izquierdo.tamanio if nodo.izquierdo else 0
+    der = nodo.derecho.tamanio   if nodo.derecho   else 0
+    nodo.tamanio = 1 + izq + der
+
+def kesimo_menor_rapido(nodo, k):
+    if nodo is None:
+        return None
+
+    # ¿Cuántos nodos hay a la izquierda?
+    izq = nodo.izquierdo.tamanio if nodo.izquierdo else 0
+
+    if k <= izq:
+        # El k-ésimo está en el subárbol izquierdo — bajar a la izquierda
+        # ejemplo: k=2, izq=3 → el 2do menor está a la izquierda
+        return kesimo_menor_rapido(nodo.izquierdo, k)
+
+    elif k == izq + 1:
+        # Este nodo ES el k-ésimo
+        # ejemplo: k=4, izq=3 → los 3 menores están a la izq, este es el 4to
+        return nodo.valor
+
+    else:
+        # El k-ésimo está en el subárbol derecho
+        # restamos izq+1 porque ya "contamos" todos los de la izquierda y este nodo
+        # ejemplo: k=6, izq=3 → buscamos el (6-3-1)=2do menor a la derecha
+        return kesimo_menor_rapido(nodo.derecho, k - izq - 1)
